@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WMS受注管理</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Meiryo','メイリオ',sans-serif;font-size:14px;color:#1a1a1a;background:#f0f0f0}
+header{background:#1a1a1a;color:#fff;padding:12px 20px}
+header h1{font-size:15px;font-weight:500}
+.wrap{max-width:960px;margin:0 auto;padding:16px}
+.card{background:#fff;border:1px solid #ddd;border-radius:8px;padding:16px;margin-bottom:12px}
+.sec{font-size:11px;font-weight:700;color:#999;letter-spacing:.8px;text-transform:uppercase;margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid #eee;margin-top:4px}
+.g{display:grid;gap:10px;margin-bottom:10px}
+.g2{grid-template-columns:1fr 1fr}
+.g3{grid-template-columns:1fr 1fr 1fr}
+.g4{grid-template-columns:1fr 1fr 1fr 1fr}
+.fg{display:flex;flex-direction:column;gap:4px}
+.fg label{font-size:11px;color:#666;font-weight:600}
+.req{color:#c0392b;margin-left:2px}
+input,select,textarea{width:100%;padding:7px 10px;border:1px solid #ccc;border-radius:5px;font-size:13px;font-family:inherit;color:#1a1a1a;background:#fff;transition:border-color .15s}
+input:focus,select:focus,textarea:focus{outline:none;border-color:#555}
+input[readonly]{background:#f5f5f5;color:#888}
+textarea{resize:vertical;min-height:80px;line-height:1.7}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:5px;border:1px solid #ccc;background:#fff;color:#1a1a1a;font-size:13px;font-family:inherit;cursor:pointer;transition:all .15s;white-space:nowrap}
+.btn:hover{background:#f0f0f0}
+.btn:active{transform:scale(.98)}
+.btn.green{background:#fff;color:#0a6e4a;border-color:#0a6e4a}
+.btn.green:hover{background:#e8f5f0}
+.parsebox{background:#f8f8f8;border:1px solid #e0e0e0;border-radius:6px;padding:12px;margin-bottom:14px}
+.parsebox p{font-size:11px;color:#999;margin-bottom:8px}
+.ptag{display:inline-flex;align-items:center;padding:2px 8px;border-radius:20px;font-size:11px;background:#ddeeff;color:#1a5fa8;margin:2px}
+.brow{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;align-items:center}
+.samerow{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.samerow input{width:auto}
+.samerow label{font-size:12px;color:#555;cursor:pointer;margin:0;font-weight:400}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#1a1a1a;color:#fff;padding:10px 22px;border-radius:6px;font-size:13px;opacity:0;transition:opacity .3s;z-index:999;pointer-events:none;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,.3)}
+.toast.show{opacity:1}
+@media(max-width:600px){.g4{grid-template-columns:1fr 1fr}.g3{grid-template-columns:1fr 1fr}.g2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<header><h1>WMS受注管理システム</h1></header>
+
+<div class="wrap">
+<div class="card">
+
+  <div class="parsebox">
+    <p>▼ 住所テキストを貼り付けて「解析して入力」を押してください</p>
+    <textarea id="ai-txt" placeholder="〒100-0001東京都●×区△△1-2-3 ●×ビル5F&#10;株式会社●×商事　（担当：山田）&#10;TEL：03-0000-0000"></textarea>
+    <div style="display:flex;justify-content:flex-end;margin-top:8px">
+      <button class="btn green" onclick="parseText()">解析して入力</button>
+    </div>
+    <div id="pres" style="font-size:11px;margin-top:6px"></div>
+  </div>
+
+  <div class="sec">注文情報</div>
+  <div class="g g4">
+    <div class="fg"><label>注文番号<span class="req">*</span></label><input id="f-ordno"></div>
+    <div class="fg"><label>注文日<span class="req">*</span></label><input id="f-date" type="date"></div>
+    <div class="fg"><label>配送方法<span class="req">*</span></label>
+      <select id="f-ship">
+        <option value="1">宅急便</option>
+        <option value="2">宅急便コンパクト</option>
+        <option value="3">ネコポス</option>
+        <option value="60">佐川急便</option>
+      </select>
+    </div>
+    <div class="fg"><label>配送日指定</label><input id="f-shipdate" type="date"></div>
+  </div>
+  <div class="g g4">
+    <div class="fg" style="grid-column:span 2">
+      <label>商品名<span class="req">*</span></label>
+      <select id="f-iname" onchange="onProduct()">
+        <option value="">-- 商品を選択 --</option>
+        <option value="NJB 500ml 24本(1ケース)">NJB 500ml 24本(1ケース)</option>
+        <option value="NJB 350ml 24本(1ケース)">NJB 350ml 24本(1ケース)</option>
+        <option value="NJB 280ml 40本(1ケース)">NJB 280ml 40本(1ケース)</option>
+        <option value="FUJI SUN SUI 500ml×24本">FUJI SUN SUI 500ml×24本</option>
+      </select>
+    </div>
+    <div class="fg"><label>商品番号<span class="req">*</span></label><input id="f-inum" readonly placeholder="自動入力"></div>
+    <div class="fg"><label>個数（ケース）<span class="req">*</span></label><input id="f-qty" type="number" min="1" placeholder="1"></div>
+  </div>
+  <div class="g g3">
+    <div class="fg"><label>単価</label><input id="f-price" type="number" placeholder="0"></div>
+    <div class="fg"><label>請求金額（税込）<span class="req">*</span></label><input id="f-total" type="number" placeholder="0"></div>
+    <div class="fg"><label>時間帯指定</label>
+      <select id="f-time">
+        <option value="">指定なし</option>
+        <option value="午前中">午前中</option>
+        <option value="12:00-14:00">12:00-14:00</option>
+        <option value="14:00-16:00">14:00-16:00</option>
+        <option value="16:00-18:00">16:00-18:00</option>
+        <option value="18:00-20:00">18:00-20:00</option>
+        <option value="19:00-21:00">19:00-21:00</option>
+      </select>
+    </div>
+  </div>
+  <div class="g g2">
+    <div class="fg"><label>決済方法</label><input id="f-pay"></div>
+  </div>
+
+  <div class="sec">注文者情報</div>
+  <div class="g g3">
+    <div class="fg" style="grid-column:span 2"><label>注文者氏名</label><input id="f-oname"></div>
+    <div class="fg"><label>注文者氏名2（担当者）</label><input id="f-oname2"></div>
+  </div>
+  <div class="g g3">
+    <div class="fg"><label>郵便番号</label><input id="f-ozip1" placeholder="000-0000"></div>
+    <div class="fg"><label>電話番号</label><input id="f-otel1" placeholder="00-0000-0000"></div>
+    <div class="fg"><label>メールアドレス</label><input id="f-email"></div>
+  </div>
+  <div class="g g2">
+    <div class="fg"><label>住所1</label><input id="f-oaddr1"></div>
+    <div class="fg"><label>住所2（ビル名など）</label><input id="f-oaddr2"></div>
+  </div>
+
+  <div class="sec">送付先情報</div>
+  <div class="samerow">
+    <input type="checkbox" id="same-chk" onchange="copySender(this.checked)">
+    <label for="same-chk">注文者と同じ</label>
+  </div>
+  <div class="g g3">
+    <div class="fg" style="grid-column:span 2"><label>送付先氏名1（店名・会社名）<span class="req">*</span></label><input id="f-dname1"></div>
+    <div class="fg"><label>送付先氏名2（担当者名）</label><input id="f-dname2"></div>
+  </div>
+  <div class="g g2">
+    <div class="fg"><label>送付先郵便番号<span class="req">*</span></label><input id="f-dzip1"></div>
+    <div class="fg"><label>送付先電話番号<span class="req">*</span></label><input id="f-dtel1"></div>
+  </div>
+  <div class="g g2">
+    <div class="fg"><label>送付先住所1<span class="req">*</span></label><input id="f-daddr1"></div>
+    <div class="fg"><label>送付先住所2（ビル名など）</label><input id="f-daddr2"></div>
+  </div>
+
+  <div class="sec">備考・その他</div>
+  <div class="g g2">
+    <div class="fg"><label>備考</label><input id="f-note"></div>
+    <div class="fg"><label>送り状備考</label><input id="f-note2"></div>
+  </div>
+  <div class="g g2">
+    <div class="fg"><label>荷扱い1</label><input id="f-handle"></div>
+    <div class="fg"><label>倉庫備考</label><input id="f-whnote"></div>
+  </div>
+
+  <div class="brow">
+    <button class="btn green" onclick="doExport()">CSV出力</button>
+    <button class="btn" onclick="clearForm()">クリア</button>
+  </div>
+
+</div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+var PRODUCTS = {
+  'NJB 500ml 24本(1ケース)':  '10000001',
+  'NJB 350ml 24本(1ケース)':  '30000001',
+  'NJB 280ml 40本(1ケース)':  '10000010',
+  'FUJI SUN SUI 500ml×24本': 'fujisansui24'
+};
+
+var ordSeq = 1;
+var ordSeqDate = '';
+
+function onProduct(){
+  var name = document.getElementById('f-iname').value;
+  document.getElementById('f-inum').value = PRODUCTS[name] || '';
+}
+
+function toast(msg){
+  var el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('show');
+  setTimeout(function(){ el.classList.remove('show'); }, 2500);
+}
+
+function todayStr(){
+  var d = new Date();
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+
+function fmtDate8(d){ return d ? d.replace(/-/g,'') : ''; }
+
+function autoNo(){
+  var d = new Date();
+  var yy = String(d.getFullYear()).slice(2);
+  var mm = String(d.getMonth()+1).padStart(2,'0');
+  var dd = String(d.getDate()).padStart(2,'0');
+  var today = yy+mm+dd;
+  if(ordSeqDate !== today){ ordSeq = 1; ordSeqDate = today; }
+  return today + String(ordSeq++).padStart(3,'0');
+}
+
+function gv(id){ return document.getElementById(id).value.trim(); }
+
+function han(s){
+  return s
+    .replace(/[０-９]/g, function(c){ return String.fromCharCode(c.charCodeAt(0)-0xFEE0); })
+    .replace(/[－ー―]/g,'-').replace(/[：]/g,':').replace(/　/g,' ');
+}
+
+var PREF = '北海道|東京都|大阪府|京都府|神奈川県|埼玉県|千葉県|愛知県|福岡県|静岡県|茨城県|栃木県|群馬県|兵庫県|奈良県|和歌山県|滋賀県|岡山県|広島県|山口県|徳島県|香川県|愛媛県|高知県|福島県|宮城県|秋田県|山形県|岩手県|青森県|新潟県|富山県|石川県|福井県|山梨県|長野県|岐阜県|三重県|鳥取県|島根県|熊本県|大分県|宮崎県|鹿児島県|沖縄県|長崎県|佐賀県';
+
+function parseText(){
+  var raw = document.getElementById('ai-txt').value;
+  if(!raw.trim()){ alert('テキストを入力してください'); return; }
+
+  // 注文番号・注文日を自動セット（未入力の場合のみ）
+  if(!document.getElementById('f-ordno').value) document.getElementById('f-ordno').value = autoNo();
+  if(!document.getElementById('f-date').value)  document.getElementById('f-date').value  = todayStr();
+
+  var txt = han(raw);
+  var found = [];
+
+  // 郵便番号
+  var zipM = txt.match(/〒\s*([0-9]{3}-?[0-9]{4})/);
+  if(zipM){
+    var zip = zipM[1];
+    if(zip.indexOf('-')<0 && zip.length===7) zip=zip.slice(0,3)+'-'+zip.slice(3);
+    document.getElementById('f-ozip1').value = zip;
+    document.getElementById('f-dzip1').value = zip;
+    found.push('郵便番号');
+  }
+
+  // 住所＋ビル名分離
+  var noZip = txt.replace(/〒\s*[0-9]{3}-?[0-9]{4}/g,'');
+  var aM = noZip.match(new RegExp('((?:'+PREF+')[^\n,、。]{4,60})'));
+  if(aM){
+    var full = aM[1].trim();
+    var bM = full.match(/ ([^ ]*(?:ビル|タワー|マンション|ハイツ|コーポ|プラザ|センター|building|tower)[^ ]*(?:\d+[Ff階]?)?|[^ ]*\d+[Ff階][^ ]*)/i);
+    if(bM){
+      var si = full.indexOf(bM[0]);
+      var a1 = full.slice(0,si).trim(), a2 = bM[1].trim();
+      document.getElementById('f-oaddr1').value = a1; document.getElementById('f-daddr1').value = a1;
+      document.getElementById('f-oaddr2').value = a2; document.getElementById('f-daddr2').value = a2;
+      found.push('住所','ビル名');
+    } else {
+      document.getElementById('f-oaddr1').value = full; document.getElementById('f-daddr1').value = full;
+      found.push('住所');
+    }
+  }
+
+  // 電話番号
+  var telM = txt.match(/(?:TEL|電話|tel)[:\s]*([0-9]{2,4}-[0-9]{2,4}-[0-9]{3,4})/i)
+           || txt.match(/(?<![0-9])([0-9]{2,4}-[0-9]{2,4}-[0-9]{3,4})(?![0-9])/);
+  if(telM){
+    document.getElementById('f-otel1').value = telM[1];
+    document.getElementById('f-dtel1').value = telM[1];
+    found.push('電話番号');
+  }
+
+  // メール
+  var mailM = txt.match(/[\w.+-]+@[\w-]+\.[\w.]+/);
+  if(mailM){ document.getElementById('f-email').value = mailM[0]; found.push('メール'); }
+
+  // 店名・担当者
+  var SKIP = new RegExp('〒|[0-9０-９]{3}[-－][0-9０-９]{4}|(?:'+PREF+')|(?:TEL|電話)[:\\s：]','i');
+  var lines = raw.split(/\n/).map(function(l){ return l.trim(); }).filter(function(l){ return l; });
+  var name1='', name2='';
+  for(var i=0;i<lines.length;i++){
+    var line = han(lines[i]).trim();
+    if(SKIP.test(line)) continue;
+    var tM = line.match(/^(.+?)[ ]*[（(]担当[：:]\s*([^）)]+)[）)]/);
+    if(tM){ name1=tM[1].trim(); name2=tM[2].trim()+'様'; found.push('店名','担当者名'); break; }
+    if(/様|御中/.test(line)){
+      var parts = line.split(/[ ]+/).filter(function(p){ return p; });
+      var pi = -1;
+      for(var j=0;j<parts.length;j++){ if(/様|御中/.test(parts[j])){ pi=j; break; } }
+      if(pi>0){ name1=parts.slice(0,pi).join(' '); name2=parts[pi]; }
+      else { name2=parts[0]; }
+      found.push('店名','担当者名'); break;
+    }
+    if(line.length>=2 && line.length<=60 && !name1){ name1=line; found.push('店名'); }
+  }
+  if(name1){ document.getElementById('f-oname').value=name1; document.getElementById('f-dname1').value=name1; }
+  if(name2){ document.getElementById('f-oname2').value=name2; document.getElementById('f-dname2').value=name2; }
+
+  // 個数
+  var qM = txt.match(/(?:個数|数量)[：:\s]\s*(\d+)/) || txt.match(/(\d+)\s*(?:ケース|箱|個|本|枚|袋)(?!\d)/);
+  if(qM){ document.getElementById('f-qty').value=qM[1]; found.push('個数'); }
+
+  // 金額（なければ0）
+  var pM = txt.match(/(?:金額|合計|請求|総額)[^\d]*([0-9,]+)\s*円/);
+  if(pM){ document.getElementById('f-total').value=pM[1].replace(/,/g,''); found.push('金額'); }
+  else { document.getElementById('f-total').value='0'; }
+
+  // 時間帯
+  var tmap=[['午前','午前中'],['12:00.*14:00|12-14','12:00-14:00'],['14:00.*16:00|14-16','14:00-16:00'],['16:00.*18:00|16-18','16:00-18:00'],['18:00.*20:00|18-20','18:00-20:00'],['19:00.*21:00|19-21','19:00-21:00']];
+  for(var k=0;k<tmap.length;k++){
+    if(new RegExp(tmap[k][0]).test(txt)){ document.getElementById('f-time').value=tmap[k][1]; found.push('時間帯'); break; }
+  }
+
+  // 「注文者と同じ」に自動チェック
+  document.getElementById('same-chk').checked = true;
+
+  var res = document.getElementById('pres');
+  if(found.length){
+    res.innerHTML = '検出: '+found.map(function(f){ return '<span class="ptag">'+f+'</span>'; }).join('');
+    toast(found.length+'項目を自動入力しました');
+  } else {
+    res.textContent = '自動検出できませんでした。手動で入力してください。';
+  }
+}
+
+function collectForm(){
+  return {
+    ordno:  gv('f-ordno'),  date:   fmtDate8(gv('f-date')),
+    iname:  gv('f-iname'),  inum:   gv('f-inum'),
+    qty:    gv('f-qty')||'1', price: gv('f-price'), total: gv('f-total'),
+    shipdate: fmtDate8(gv('f-shipdate')), shipmethod: gv('f-ship'),
+    time:   gv('f-time'),   pay:    gv('f-pay'),
+    oname:  gv('f-oname'),  oname2: gv('f-oname2'), email: gv('f-email'),
+    ozip1:  gv('f-ozip1'),  oaddr1: gv('f-oaddr1'), oaddr2: gv('f-oaddr2'), otel1: gv('f-otel1'),
+    dname1: gv('f-dname1'), dname2: gv('f-dname2'),
+    dzip1:  gv('f-dzip1'),  daddr1: gv('f-daddr1'), daddr2: gv('f-daddr2'), dtel1: gv('f-dtel1'),
+    note:   gv('f-note'),   note2:  gv('f-note2'),
+    handle: gv('f-handle'), whnote: gv('f-whnote')
+  };
+}
+
+function validate(o){
+  var req=[[o.date,'注文日'],[o.iname,'商品名'],[o.inum,'商品番号'],[o.qty,'個数'],[o.total,'請求金額'],[o.dname1,'送付先氏名1'],[o.dzip1,'送付先郵便番号'],[o.daddr1,'送付先住所1'],[o.dtel1,'送付先電話番号']];
+  for(var i=0;i<req.length;i++){ if(!req[i][0]){ alert(req[i][1]+'を入力してください'); return false; } }
+  return true;
+}
+
+function doExport(){
+  var o = collectForm();
+  if(!validate(o)) return;
+  doDownload(buildCSV([o]), '出荷_'+o.dname1+'_'+o.date+'.csv');
+  toast('CSV出力しました');
+}
+
+function clearForm(){
+  var ids=['f-ordno','f-date','f-iname','f-inum','f-qty','f-price','f-total','f-shipdate','f-pay',
+    'f-oname','f-oname2','f-email','f-ozip1','f-oaddr1','f-oaddr2','f-otel1',
+    'f-dname1','f-dname2','f-dzip1','f-daddr1','f-daddr2','f-dtel1',
+    'f-note','f-note2','f-handle','f-whnote'];
+  ids.forEach(function(id){ document.getElementById(id).value=''; });
+  document.getElementById('f-ship').value='1';
+  document.getElementById('f-time').value='';
+  document.getElementById('same-chk').checked=false;
+  document.getElementById('ai-txt').value='';
+  document.getElementById('pres').innerHTML='';
+}
+
+function copySender(checked){
+  if(!checked) return;
+  [['f-oname','f-dname1'],['f-oname2','f-dname2'],['f-ozip1','f-dzip1'],
+   ['f-oaddr1','f-daddr1'],['f-oaddr2','f-daddr2'],['f-otel1','f-dtel1']]
+  .forEach(function(p){ document.getElementById(p[1]).value=gv(p[0]); });
+}
+
+var HDR='*注文番号,*注文日,注文時間,*商品名,*商品番号,*個数,単価,注文者氏名,注文者氏名,メールアドレス,注文者郵便番号1,注文者郵便番号2,注文者住所2,注文者住所2,注文者住所3,注文者電話番号1,注文者電話番号2,注文者電話番号3,*送付先氏名1,送付先氏名2,*送付先郵便番号1,送付先郵便番号2,*送付先住所1,送付先住所2,送付先住所3,*送付先電話番号１,送付先電話番号2,送付先電話番号3,決済方法,配送日指定,＊配送方法,時間帯指定,品代合計（税込）,送料（税込）,代引き手数料（税込）,＊請求金額（税込）,調整額,割引額（ポイント利用額）,ポイント残高,合計金額（税込）,備考,送り状備考,荷扱い1,メール通知,入力機種,通知メッセージ,止め置き,営業所コード,熨斗フラグ,ギフトフラグ,倉庫備考';
+
+function q(v){ return '"'+String(v||'').replace(/"/g,'""')+'"'; }
+
+function buildRow(o){
+  return [o.ordno,o.date,'',o.iname,o.inum,o.qty,o.price,
+    o.oname,o.oname2,o.email,o.ozip1,'',o.oaddr1,o.oaddr2,'',o.otel1,'','',
+    o.dname1,o.dname2,o.dzip1,'',o.daddr1,o.daddr2,'',o.dtel1,'','',
+    o.pay,o.shipdate,o.shipmethod,o.time,'','','',o.total,'','','','',
+    o.note,o.note2,o.handle,'','','','','','','',o.whnote
+  ].map(q).join(',');
+}
+
+function buildCSV(rows){ return HDR+'\r\n'+rows.map(buildRow).join('\r\n'); }
+
+function doDownload(csvStr, filename){
+  var bom='\uFEFF';
+  var blob=new Blob([bom+csvStr],{type:'text/csv;charset=utf-8'});
+  var url=URL.createObjectURL(blob);
+  var a=document.createElement('a');
+  a.href=url; a.download=filename;
+  document.body.appendChild(a); a.click();
+  document.body.removeChild(a);
+  setTimeout(function(){ URL.revokeObjectURL(url); },1000);
+}
+</script>
+</body>
+</html>
